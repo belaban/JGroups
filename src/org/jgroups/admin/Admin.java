@@ -2,7 +2,6 @@ package org.jgroups.admin;
 
 import org.jgroups.*;
 import org.jgroups.conf.ClassConfigurator;
-import org.jgroups.logging.Log;
 import org.jgroups.util.ResponseCollector;
 import org.jgroups.util.Util;
 
@@ -20,7 +19,6 @@ import java.util.stream.Collectors;
  */
 public class Admin implements Lifecycle {
     protected final JChannel                  ch;
-    protected final Log                       log;
     protected long                            timeout=1000;
     public static final short                 ID;
     public static final String                ADMIN_KEY="admin";
@@ -37,7 +35,6 @@ public class Admin implements Lifecycle {
 
     public Admin(JChannel ch) {
         this.ch=ch;
-        this.log=ch.log();
     }
 
     public JChannel  channel()             {return ch;}
@@ -91,7 +88,7 @@ public class Admin implements Lifecycle {
     protected AdminHandler getHandler(String key) {
         AdminHandler handler=handlers.get(key);
         if(handler == null)
-            log.error(String.format("%s: no admin handler registered for key \"%s\"", ch.address(), key));
+            ch.log().error(String.format("%s: no admin handler registered for key \"%s\"", ch.address(), key));
         return handler;
     }
 
@@ -164,7 +161,7 @@ public class Admin implements Lifecycle {
                 sendAdminResponse(msg.src(), Admin.ADMIN_KEY, tmp);
                 break;
             default:
-                log.error("%s: command %s not known", ch.address(), cmd);
+                ch.log().error("%s: command %s not known", ch.address(), cmd);
         }
     }
 

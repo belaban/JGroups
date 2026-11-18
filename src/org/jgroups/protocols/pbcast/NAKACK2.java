@@ -412,7 +412,12 @@ public class NAKACK2 extends Protocol implements DiagnosticsHandler.ProbeHandler
 
     @ManagedOperation(description="Prints the contents of the receiver windows for all members")
     public String printMessages() {
-        StringBuilder ret=new StringBuilder(local_addr + ":\n");
+        return new StringBuilder(local_addr + ":\n").append(messages()).toString();
+    }
+
+    @ManagedOperation(description="Prints the contents of the receiver windows for all members")
+    public String messages() {
+        StringBuilder ret=new StringBuilder();
         for(Map.Entry<Address,Table<Message>> entry: xmit_table.entrySet()) {
             Address addr=entry.getKey();
             Table<Message> buf=entry.getValue();

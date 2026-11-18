@@ -100,29 +100,36 @@ public class Chat implements Receiver {
                     String target=l.get(0), partitions=l.get(1);
                     PartitionHandler h=channel.admin().get(PartitionHandler.KEY);
                     h.injectView(target, partitions);
+                }
+                if(line.equals("/drain")) {
+                    DrainHandler dh=channel.admin().get("drain");
+                    long start=System.nanoTime();
+                    boolean rc=dh.drain();
+                    long time=System.nanoTime()-start;
+                    System.out.printf("-- drain(%,d ms): success=%b (time: %s)\n", dh.timeout(), rc, Util.printTime(time));
                     continue;
                 }
                 if(line.startsWith("/view")) {
                     String partitions=line.substring("/view".length()).trim();
-                    PartitionHandler h=channel.admin().get(PartitionHandler.KEY);
-                    h.injectViews(partitions);
+                    PartitionHandler ph=channel.admin().get(PartitionHandler.KEY);
+                    ph.injectViews(partitions);
                     continue;
                 }
                 if(line.startsWith("/discard-from")) {
                     String discard_from=line.substring("/discard-from".length()).trim();
-                    PartitionHandler h=channel.admin().get(PartitionHandler.KEY);
-                    h.discardFrom(discard_from);
+                    PartitionHandler ph=channel.admin().get(PartitionHandler.KEY);
+                    ph.discardFrom(discard_from);
                     continue;
                 }
                 if(line.startsWith("/stop-discard")) {
-                    PartitionHandler h=channel.admin().get(PartitionHandler.KEY);
-                    h.stopDiscard();
+                    PartitionHandler ph=channel.admin().get(PartitionHandler.KEY);
+                    ph.stopDiscard();
                     continue;
                 }
                 if(line.startsWith("/merge")) {
                     String partitions=line.substring("/merge".length()).trim();
-                    PartitionHandler h=channel.admin().get(PartitionHandler.KEY);
-                    h.injectMergeView(partitions);
+                    PartitionHandler ph=channel.admin().get(PartitionHandler.KEY);
+                    ph.injectMergeView(partitions);
                     continue;
                 }
                 if(line.startsWith("/install-handler")) {
@@ -201,6 +208,7 @@ public class Chat implements Receiver {
           /handlers: lists all registered handlers
           /probe <command>: invokes probe commands on all cluster members
           /switch <file>: switches to a new configuration (absolute path, or file must be found on the classpath)
+          /drain: drains multicast and unicast messages from all cluster members.
           /view <views>: injects the views into the cluster.
                          Example: "/view A,B||C" injects view {A,B} into A and B, and C into C
           /view-into <targets> <view>: injects <view> into <targets>

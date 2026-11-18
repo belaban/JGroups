@@ -63,7 +63,7 @@ public class SwitchAdminHandler extends AdminHandler {
         // 1. Read the contents of the file
         new_config=readFile(file);
         if(new_config == null) {
-            ch.log().error("%s: failed reading file %s", ch.address(), file);
+            log.error("%s: failed reading file %s", ch.address(), file);
             return false;
         }
         if(listener != null)
@@ -125,7 +125,7 @@ public class SwitchAdminHandler extends AdminHandler {
         String s=msg.getObject();
         String cmd=Util.parse(s, 0);
 
-        ch.log().debug("%s received command %s", ch.address(), cmd);
+        log.debug("%s received command %s", ch.address(), cmd);
         switch(cmd) {
             case INSERT_VERSION:
                 try {
@@ -188,7 +188,7 @@ public class SwitchAdminHandler extends AdminHandler {
                 ch.stack().removeProtocol(VERSION.class);
                 break;
             default:
-                ch.log().warn("%s: request %s not known", ch.address(), cmd);
+                log.warn("%s: request %s not known", ch.address(), cmd);
         }
     }
 
@@ -227,13 +227,13 @@ public class SwitchAdminHandler extends AdminHandler {
 
             // Create the new stack
             new_channel=createNewChannel(version, cfg, ch.name());
-            ch.log().debug("%s: new channel created successfully: %s", ch.address(), new_channel);
+            log.debug("%s: new channel created successfully: %s", ch.address(), new_channel);
             String f=String.format("%s new channel created successfully: %s", OK, new_channel);
             sendResponse(KEY, new ObjectMessage(sender, f));
         }
         catch(Exception e) {
             String f=String.format("%s %s", FAIL, e.getMessage());
-            ch.log().error(f);
+            log.error(f);
             sendResponse(KEY, new ObjectMessage(sender, f));
             Util.close(new_channel);
             return false;
@@ -262,19 +262,19 @@ public class SwitchAdminHandler extends AdminHandler {
             String f;
             if(success) {
                 f=String.format(ok, OK, tmp.name(), v.size(), v, expected_members);
-                ch.log().debug(f);
+                log.debug(f);
                 sendResponse(KEY, new ObjectMessage(sender, f));
             }
             else {
                 f=String.format(fail, FAIL, tmp.name(), v.size(), v, expected_members);
-                ch.log().error(f);
+                log.error(f);
                 sendResponse(KEY, new ObjectMessage(sender, f));
                 Util.close(new_channel);
             }
         }
         catch(Exception e) {
             String f=String.format("%s %s", FAIL, e.getMessage());
-            ch.log().error(f);
+            log.error(f);
             sendResponse(KEY, new ObjectMessage(sender, f));
             Util.close(new_channel);
             return false;

@@ -1,0 +1,71 @@
+
+Message draining
+================
+Author: Bela Ban
+Date:   Nov 2026
+
+Message draining is the process of sending all pending messages and making sure every cluster member has _delivered_
+all of them. It includes a timeout, throwing an exception when draining is unable to complete within the timeout.
+
+Draining applies to *regular* unicast and multicast messages and needs to be implemented in the UNICAST{3,4} and
+NAKACK{2,3,4} protocols. OOB message, in contrast, do not need to be drained, as their order is not guaranteed.
+
+To prevent new messages from being sent on the stack, senders are required to be blocked until the draining has
+been completed.
+
+The use case of draining is switching over from an existing to a new configuration (SwitchAdminHandler): the old
+stack needs to be drained before switching over to the new stack and destroying the old stack. We need to make sure
+that all messages in the old stack have been sent and delivered before we can perform the switch.
+
+Regular versus OOB messages:
+When sending regular messages A1 -> A2 -> A3, they need to be delivered to all applications in exactly this order. If,
+for example, we switched to the new stack after sending A2, the sending of A3 over the new stack might lead to A3
+being delivered before A1 or A2, which violates ordering guarantees for regular messages.
+Therefore, all pending messages (A1 and A2) need to be drained in the old stack before switching to the new stack and
+sending A3.
+
+Draining does *not* need to be performed for *OOB messages*: there are no ordering guarantees between A3 and {A1,A2};
+A3 might be delivered before A1 or A2 in one application, and after A2 in another. Note, however, that A3 must be
+delivered *exactly once*.
+
+This requirement mandates that the old stack cannot be destroyed just yet after switching to the new one, as it might
+still have pending OOB messages that need to be delivered to the application. Once all in-flight OOB messages have
+been delivered (TBI how to do this, perhaps a simple timeout?), the old stack can be destroyed. This is not on the
+critical path, however, and can be done in the background.
+
+So, for a short period of time, the channel will be connected to the new stack for sending, and to both the old and
+new stack for reception of messages.
+
+The draining process therefore only applies to *regular messages*. It is kicked off by an initiator, which sends
+admin messages [1] to all members to ask them to drain their messages.
+
+Below, we assume a cluster of {A,B,C}.
+
+
+Draining of messages
+--------------------
+Every member A sends a unicast DRAIN message to all other members, in this case to B and C. It also sends a
+multicast DRAIN message to the cluster members. TBD: include self?
+
+On reception of a DRAIN message from A by B, B sends back a DRAIN-OK message to A. The delivery of a DRAIN
+message from A at B means that all prior messages from A have also been delivered at B, and therefore no messages
+from A are pending or in-flight. This holds for both unicast and multicast messages.
+
+When A has received DRAIN-OK messages from every other member (*twice*: once for unicasts and once for multicasts),
+it returns OK to the originator. When the timeout kicks in, it throws an exception.
+
+The advantage of DRAIN messages is that the implementation is relatively simple, and that this works for all protocols
+(e.g. NAKACK2 and NAKACK4).
+
+
+Blocking
+--------
+To perform message draining, new messages cannot be sent, otherwise the draining process would not be able to
+guarantee that every member has delivered all messages. Therefore the senders have to be blocked for the duration of
+the message draining.
+
+Blocking can be implemented as a protocol (BLOCK) which is inserted somewhere above the NAKACK / UNICAST protocols.
+Note that, if FORK is used, it needs to be *below* FORK to block senders using fork channels.
+
+
+[1] http://www.jgroups.org/manual5/index.html#Admin
