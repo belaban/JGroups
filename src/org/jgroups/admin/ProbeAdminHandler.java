@@ -10,6 +10,8 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
+import static org.jgroups.Message.Flag.OOB;
+
 /**
  * Implementation of {@link AdminHandler} which invokes all {@link org.jgroups.stack.DiagnosticsHandler.ProbeHandler}
  * instances in the instance and returns the collected responses as strings
@@ -43,7 +45,7 @@ public class ProbeAdminHandler extends AdminHandler {
     public String sendProbeRequest(Address dest, String cmd) {
         cnt.set(0);
         rsp_coll.reset(dest == null? ch.view().getMembers() : List.of(dest));
-        sendRequest(KEY, new ObjectMessage(dest, cmd));
+        sendRequest(KEY, new ObjectMessage(dest, cmd).flag(OOB));
         rsp_coll.waitForAllResponses(timeout);
         return rsp_coll.getResults().entrySet().stream()
           .map(e -> String.format("%s: %s", e.getKey(), e.getValue()))
@@ -58,7 +60,7 @@ public class ProbeAdminHandler extends AdminHandler {
         PhysicalAddress sender=tp.getPhysicalAddressFromCache(msg.src());
         SocketAddress sa=sender == null? null : sender.getSocketAddress();
         diag.handleDiagnosticProbe(sa, req, (addr,r) -> {
-            Message rsp=new ObjectMessage(msg.src(), r);
+            Message rsp=new ObjectMessage(msg.src(), r).flag(Message.Flag.OOB);
             sendResponse(KEY, rsp);
         });
     }

@@ -10,7 +10,8 @@ import java.io.InputStreamReader;
 import java.util.List;
 
 public class Chat implements Receiver {
-    protected JChannel channel;
+    protected JChannel            channel;
+    protected int                 count;
     protected static final String CLUSTER="chat";
 
     public void viewAccepted(View new_view) {
@@ -48,7 +49,6 @@ public class Chat implements Receiver {
         }
     }
 
-
     private void eventLoop() {
         channel.admin().register(PartitionHandler.KEY, new PartitionHandler(channel));
         channel.admin().register("chat", new AdminHandler(channel) {
@@ -82,16 +82,20 @@ public class Chat implements Receiver {
                     h.sendProbeRequest(null, cmd);
                     continue;
                 }
+                if(line.equals("/s")) { // todo: remove after testing has completd
+                    count=0;
+                    switchTo("/Users/bela/tcp-new.xml");
+                    continue;
+                }
+                if(line.equals("/r")) {
+                    count=0;
+                    switchTo("/Users/bela/tcp.xml");
+                    continue;
+                }
                 if(line.startsWith("/switch")) {
+                    count=0;
                     String new_config=line.substring("/switch".length()).trim();
-                    SwitchAdminHandler h=channel.admin().get("switch");
-                    h.listener((p, m) -> System.out.printf("-- [switch / %.2f %% done]: %s\n", p, m));
-                    long start=System.nanoTime();
-                    boolean result=h.switchToNewConfiguration(new_config);
-                    long time=System.nanoTime()-start;
-                    System.out.printf("== result of attempting to switch to %s: %b (%s)\n",
-                                      new_config, result, Util.printTime(time));
-                    h.listener(null);
+                    switchTo(new_config);
                     continue;
                 }
                 if(line.startsWith("/view-into")) {
@@ -102,27 +106,35 @@ public class Chat implements Receiver {
                     h.injectView(target, partitions);
                     continue;
                 }
+                if(line.equals("/drain")) {
+                    DrainHandler dh=channel.admin().get("drain");
+                    long start=System.nanoTime();
+                    boolean rc=dh.drain(true);
+                    long time=System.nanoTime()-start;
+                    System.out.printf("-- drain(%,d ms): success=%b (time: %s)\n", dh.timeout(), rc, Util.printTime(time));
+                    continue;
+                }
                 if(line.startsWith("/view")) {
                     String partitions=line.substring("/view".length()).trim();
-                    PartitionHandler h=channel.admin().get(PartitionHandler.KEY);
-                    h.injectViews(partitions);
+                    PartitionHandler ph=channel.admin().get(PartitionHandler.KEY);
+                    ph.injectViews(partitions);
                     continue;
                 }
                 if(line.startsWith("/discard-from")) {
                     String discard_from=line.substring("/discard-from".length()).trim();
-                    PartitionHandler h=channel.admin().get(PartitionHandler.KEY);
-                    h.discardFrom(discard_from);
+                    PartitionHandler ph=channel.admin().get(PartitionHandler.KEY);
+                    ph.discardFrom(discard_from);
                     continue;
                 }
                 if(line.startsWith("/stop-discard")) {
-                    PartitionHandler h=channel.admin().get(PartitionHandler.KEY);
-                    h.stopDiscard();
+                    PartitionHandler ph=channel.admin().get(PartitionHandler.KEY);
+                    ph.stopDiscard();
                     continue;
                 }
                 if(line.startsWith("/merge")) {
                     String partitions=line.substring("/merge".length()).trim();
-                    PartitionHandler h=channel.admin().get(PartitionHandler.KEY);
-                    h.injectMergeView(partitions);
+                    PartitionHandler ph=channel.admin().get(PartitionHandler.KEY);
+                    ph.injectMergeView(partitions);
                     continue;
                 }
                 if(line.startsWith("/install-handler")) {
@@ -160,6 +172,17 @@ public class Chat implements Receiver {
         }
     }
 
+    protected void switchTo(String cfg) {
+        count=0;
+        SwitchAdminHandler h=channel.admin().get("switch");
+        h.listener((p, m) -> System.out.printf("-- [#%d / %.2f %% done]: %s\n", ++count, p, m));
+        long start=System.nanoTime();
+        boolean result=h.switchToNewConfiguration(cfg);
+        long time=System.nanoTime()-start;
+        System.out.printf("== result of attempting to switch to %s: %b (%s)\n",
+                          cfg, result, Util.printTime(time));
+        h.listener(null);
+    }
 
     public static void main(String[] args) throws Exception {
         String  props="udp.xml";
@@ -201,6 +224,7 @@ public class Chat implements Receiver {
           /handlers: lists all registered handlers
           /probe <command>: invokes probe commands on all cluster members
           /switch <file>: switches to a new configuration (absolute path, or file must be found on the classpath)
+          /drain: drains multicast and unicast messages from all cluster members.
           /view <views>: injects the views into the cluster.
                          Example: "/view A,B||C" injects view {A,B} into A and B, and C into C
           /view-into <targets> <view>: injects <view> into <targets>

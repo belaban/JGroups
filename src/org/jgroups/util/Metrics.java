@@ -5,6 +5,7 @@ import org.jgroups.annotations.ManagedAttribute;
 import org.jgroups.annotations.Property;
 import org.jgroups.jmx.ResourceDMBean;
 import org.jgroups.stack.Protocol;
+import org.jgroups.stack.ProtocolStack;
 
 import javax.management.MBeanAttributeInfo;
 import java.lang.reflect.AccessibleObject;
@@ -51,8 +52,12 @@ public class Metrics {
     }
 
     public static Map<String,Map<String,Entry<Object>>> extract(JChannel ch, Predicate<AccessibleObject> filter) {
+        return extract(ch.stack(), filter);
+    }
+
+    public static Map<String,Map<String,Entry<Object>>> extract(ProtocolStack st, Predicate<AccessibleObject> filter) {
         Map<String,Map<String,Entry<Object>>> map=new LinkedHashMap<>();
-        for(Protocol p: ch.stack().getProtocols())
+        for(Protocol p: st.getProtocols())
             map.put(p.getName(), extract(p, filter));
         return map;
     }

@@ -72,7 +72,7 @@ public interface Message extends SizeStreamable, Constructable<Message> {
 
     /** Sets one or more flags (xor-ing existing flags) */
     Message              setFlag(Flag... flags);
-
+    default Message      flag(Flag ... flags) {return setFlag(flags);}
 
     /** Sets the flags as a short; this way, multiple flags can be set in one operation
      * @param flag The flag to be set (as a short). Overrides existing flags (no xor-ing)

@@ -37,7 +37,7 @@ public class NonReflectiveProbeHandler extends JChannelProbeHandler {
       obj.isAnnotationPresent(ManagedOperation.class);
 
     public NonReflectiveProbeHandler(JChannel ch) {
-        super(ch);
+        super(ch.stack());
     }
 
     public NonReflectiveProbeHandler initialize(Protocol[] protocols) {

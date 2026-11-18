@@ -15,5 +15,5 @@ public class SuspectedException extends Exception {
     public SuspectedException()                {this.suspect=null;}
     public SuspectedException(Object suspect)  {this.suspect=suspect;}
 
-    public String toString() {return "SuspectedException";}
+    public String toString() {return String.format("SuspectedException (%s)", suspect);}
 }

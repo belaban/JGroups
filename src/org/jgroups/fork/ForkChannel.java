@@ -74,6 +74,7 @@ public class ForkChannel extends JChannel implements ChannelListener {
 
         // Returns the existing fork stack for fork_stack_id, or creates a new one
         prot_stack=fork.createForkStack(fork_stack_id, protocols == null? null : Arrays.asList(protocols), true);
+        probe_handler.stack(prot_stack);
         state=State.OPEN;
     }
 

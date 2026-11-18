@@ -91,16 +91,22 @@ public abstract class Protocol implements Lifecycle {
     public boolean                 isErgonomics()                    {return ergonomics;}
     public <T extends Protocol> T  setErgonomics(boolean ergonomics) {this.ergonomics=ergonomics; return (T)this;}
     public ProtocolStack           getProtocolStack()                {return stack;}
+    public ProtocolStack           stack()                           {return stack;}
     public boolean                 statsEnabled()                    {return stats;}
     public void                    enableStats(boolean flag)         {stats=flag;}
     public String                  getName()                         {return getClass().getSimpleName();}
     public short                   getId()                           {return id;}
     public <T extends Protocol> T  setId(short id)                   {this.id=id; return (T)this;}
     public <T extends Protocol> T  getUpProtocol()                   {return (T)up_prot;}
+    public <T extends Protocol> T  upProt()                          {return (T)up_prot;}
     public <T extends Protocol> T  getDownProtocol()                 {return (T)down_prot;}
+    public <T extends Protocol> T  downProt()                        {return (T)down_prot;}
     public <T extends Protocol> T  setUpProtocol(Protocol prot)      {this.up_prot=prot; return (T)this;}
+    public <T extends Protocol> T  upProt(Protocol prot)             {this.up_prot=prot; return (T)this;}
     public <T extends Protocol> T  setDownProtocol(Protocol prot)    {this.down_prot=prot; return (T)this;}
+    public <T extends Protocol> T  downProt(Protocol prot)           {this.down_prot=prot; return (T)this;}
     public <T extends Protocol> T  setProtocolStack(ProtocolStack s) {this.stack=s; return (T)this;}
+    public <T extends Protocol> T  stack(ProtocolStack s)            {this.stack=s; return (T)this;}
     public String                  afterCreationHook()               {return after_creation_hook;}
     public boolean                 previewWarning()                  {return preview_warning;}
     public <T extends Protocol> T  previewWarning(boolean b)         {preview_warning=b; return (T)this;}

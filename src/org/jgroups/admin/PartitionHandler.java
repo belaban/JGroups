@@ -15,6 +15,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+import static org.jgroups.Message.Flag.OOB;
+
 /**
  * Injects partitions into a cluster (via injectViews()). The syntax is string based, and partitions are separated
  * by '||'. Example: if we have member A,B,C,D,E, we can inject a partition with injectViews("A,B,C || D,E"). To
@@ -71,7 +73,7 @@ public class PartitionHandler extends AdminHandler {
                 stopDiscard();
                 break;
             default:
-                ch.log().error("%s: command %s not known", ch.address(), command);
+                log.error("%s: command %s not known", ch.address(), command);
         }
         return null;
     }
@@ -165,7 +167,7 @@ public class PartitionHandler extends AdminHandler {
             ch.log().warn("%s: %s is not part of %s; not injecting it", ch.address(), target, view);
             return;
         }
-        sendRequest(KEY, new ObjectMessage(target, view), INJECT_VIEW);
+        sendRequest(KEY, new ObjectMessage(target, view).flag(OOB), INJECT_VIEW);
     }
 
     /** Injects non-overlapping views into members. Example: "A,B,C || D,E" injects view {A,B,C} into A, B and C, and
@@ -182,7 +184,7 @@ public class PartitionHandler extends AdminHandler {
     public void injectViews(List<View> views) {
         for(View view: views) {
             for(Address target: view)
-                sendRequest(KEY, new ObjectMessage(target, view), INJECT_VIEW);
+                sendRequest(KEY, new ObjectMessage(target, view).flag(OOB), INJECT_VIEW);
         }
     }
 
@@ -198,15 +200,15 @@ public class PartitionHandler extends AdminHandler {
     public void injectMergeView(List<Address> members) {
         rsp_coll.reset(members);
         for(Address mbr: members)
-            sendRequest(KEY, new ObjectMessage(mbr), GET_VIEW);
+            sendRequest(KEY, new ObjectMessage(mbr).flag(OOB), GET_VIEW);
         boolean success=rsp_coll.waitForAllResponses(timeout);
         if(!success) {
-            ch.log().error("%s failed fetching all responses from %s: rsps:\n%s\n", ch.address(), members, rsp_coll);
+            log.error("%s failed fetching all responses from %s: rsps:\n%s\n", ch.address(), members, rsp_coll);
             return;
         }
         Map<Address,View> views=rsp_coll.getResults();
         for(Address mbr: members)
-            sendRequest(KEY, new ObjectMessage(mbr, new ViewInfo(views)), INJECT_MERGE_EVENT);
+            sendRequest(KEY, new ObjectMessage(mbr, new ViewInfo(views)).flag(OOB), INJECT_MERGE_EVENT);
     }
 
     @Override
@@ -220,7 +222,7 @@ public class PartitionHandler extends AdminHandler {
                 break;
             case GET_VIEW:
                 v=ch.view();
-                sendResponse(KEY, new ObjectMessage(msg.src(), v), GET_VIEW_RSP);
+                sendResponse(KEY, new ObjectMessage(msg.src(), v).flag(OOB), GET_VIEW_RSP);
                 break;
             case INJECT_MERGE_EVENT:
                 ViewInfo merge_event=msg.getObject();
@@ -228,7 +230,7 @@ public class PartitionHandler extends AdminHandler {
                 gms.up(new Event(Event.MERGE, merge_event.views));
                 break;
             default:
-                ch.log().error("%s: command %s not known", ch.address(), cmd);
+                log.error("%s: command %s not known", ch.address(), cmd);
         }
     }
 
@@ -240,7 +242,7 @@ public class PartitionHandler extends AdminHandler {
                 rsp_coll.add(msg.src(), v);
                 break;
             default:
-                ch.log().error("%s: command %s is unknown", ch.address(), hdr.command());
+                log.error("%s: command %s is unknown", ch.address(), hdr.command());
         }
     }
 
@@ -253,7 +255,7 @@ public class PartitionHandler extends AdminHandler {
             Address target = Objects.equals(a, ch.name()) ? ch.address() : getByValue(cache, a);
             // Find a non-removed address first, before finding a removed address, e.g. in a split cluster
             if(target == null && (target=getByValue(all_cache, a)) == null) {
-                ch.log().warn("%s: failed to find address for \"%s\"; cannot send %s", ch.address(), a, INJECT_VIEW);
+                log.warn("%s: failed to find address for \"%s\"; cannot send %s", ch.address(), a, INJECT_VIEW);
                 continue;
             }
             retval.add(target);
@@ -270,7 +272,7 @@ public class PartitionHandler extends AdminHandler {
             Address target = Objects.equals(a, ch.name()) ? ch.address() : getByValue(cache, a);
             // Find a non-removed address first, before finding a removed address, e.g. in a split cluster
             if(target == null && (target=getByValue(all_cache, a)) == null) {
-                ch.log().warn("%s: failed to find address for \"%s\"", ch.address(), a);
+                log.warn("%s: failed to find address for \"%s\"", ch.address(), a);
                 continue; // return instead?
             }
             l.add(target);

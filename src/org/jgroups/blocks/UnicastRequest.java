@@ -89,7 +89,8 @@ public class UnicastRequest<T> extends Request<T> {
         }
         // SiteAddresses are not checked as they might be in a different cluster
         if(!(target instanceof SiteAddress) && !view.containsMember(target) && !isDone()) {
-            completeExceptionally(new SuspectedException(target));
+            String s=String.format("%s is not member of view %s", target, view);
+            completeExceptionally(new SuspectedException(s));
             corrDone();
         }
     }

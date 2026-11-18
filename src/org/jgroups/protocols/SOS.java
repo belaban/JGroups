@@ -73,7 +73,7 @@ public class SOS extends Protocol {
         if(tp.getDiagnosticsHandler() != null)
             handlers=tp.getDiagnosticsHandler().getProbeHandlers();
         else
-            handlers=Collections.singleton(new JChannelProbeHandler(stack.getChannel()));
+            handlers=Collections.singleton(new JChannelProbeHandler(stack));
         task=tp.getTimer().scheduleWithFixedDelay(new DumperTask(), interval, interval, TimeUnit.MILLISECONDS, false);
     }
 
