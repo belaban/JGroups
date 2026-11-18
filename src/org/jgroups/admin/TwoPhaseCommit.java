@@ -10,12 +10,13 @@ import java.util.Map;
 /**
  * Component which is used on the sender side. Sends a PREPARE command (string) to all members, waits for the results.
  * If a timeout occurred, or some of the results are "FAIL", then a ROLLBACK command is sent, else (if set) a
- * COMMIT command.<br/>
+ * COMMIT command.
+ * <br/>
  * Returns true or false accordingly.
  * @author Bela Ban
  * @since  5.6.0
  */
-public class TwoPhaseCommit extends Phase {
+public class TwoPhaseCommit extends OnePhase {
     protected String                    rollback, commit;
     protected ResponseCollector<String> rsps;
 
@@ -27,9 +28,9 @@ public class TwoPhaseCommit extends Phase {
     public ResponseCollector<String> rsps()                               {return rsps;}
     public void                      rsps(ResponseCollector<String> rsps) {this.rsps=rsps;}
 
-    public TwoPhaseCommit(AdminHandler admin, String key, Address dest, String name,
+    public TwoPhaseCommit(AdminHandler admin, String key, String name, Address dest,
                           String prepare, String rollback, String commit, long timeout) {
-        super(admin, key, dest, name, prepare, timeout);
+        super(admin, key, name, dest, prepare, timeout);
         this.rollback=rollback;
         this.commit=commit;
         this.rsps=new ResponseCollector<>(dest == null? admin.channel().view().getMembers() : List.of(dest));

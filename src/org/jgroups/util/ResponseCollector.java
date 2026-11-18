@@ -15,9 +15,9 @@ import java.util.stream.Collectors;
  */
 public class ResponseCollector<T> {
     @GuardedBy("lock")
-    private final Map<Address,T> responses;
-    private final Lock           lock=new ReentrantLock(false);
-    private final CondVar        cond=new CondVar(lock);
+    protected final Map<Address,T> responses;
+    protected final Lock           lock=new ReentrantLock(false);
+    protected final CondVar        cond=new CondVar(lock);
 
 
     /**

@@ -490,19 +490,6 @@ public class ProtocolStack extends Protocol {
     }
 
     /**
-     * Adds a list of protocols
-     * @param prots
-     * @return
-     * @since 2.1
-     */
-    public ProtocolStack addProtocols(List<Protocol> prots) {
-        if(prots != null)
-            prots.forEach(this::addProtocol);
-        return this;
-    }
-
-
-    /**
      * Inserts an already created (and initialized) protocol into the protocol list. Sets the links
      * to the protocols above and below correctly and adjusts the linked list of protocols accordingly.
      * Note that this method may change the value of top_prot or bottom_prot.
@@ -568,7 +555,6 @@ public class ProtocolStack extends Protocol {
         insertProtocolInStack(prot, neighbor,  position);
     }
 
-
     @SafeVarargs
     public final void insertProtocol(Protocol prot, Position position, Class<? extends Protocol>... neighbor_prots) throws Exception {
         if(neighbor_prots == null) throw new IllegalArgumentException("neighbor_prots is null");
@@ -577,7 +563,6 @@ public class ProtocolStack extends Protocol {
             throw new IllegalArgumentException("protocol \"" + Arrays.toString(neighbor_prots) + "\" not found in " + stack.printProtocolSpec(false));
         insertProtocolInStack(prot, neighbor,  position);
     }
-
 
     public void insertProtocolAtTop(Protocol prot) {
         if(prot == null)
@@ -942,7 +927,6 @@ public class ProtocolStack extends Protocol {
     }
 
 
-
     /*--------------------------- Protocol functionality ------------------------------*/
     public String getName()  {return "ProtocolStack";}
 
@@ -969,8 +953,6 @@ public class ProtocolStack extends Protocol {
     public CompletableFuture<Object> down(Message msg, boolean async) {
         return top_prot != null? top_prot.down(msg, async) : null;
     }
-
-
 
     protected static void callAfterCreationHook(Protocol prot, String classname) throws Exception {
         if(classname == null || prot == null)
