@@ -193,13 +193,11 @@ public class ProtocolStack extends Protocol {
     public ProtocolStack() {
     }
 
-    public JChannel getChannel() {return channel;}
-
-    public ProtocolStack setChannel(JChannel ch) {
-        this.channel=ch; return this;
-    }
-
-    public TP transport() {return getTransport();}
+    public JChannel      channel()               {return channel;}
+    public JChannel      getChannel()            {return channel();}
+    public ProtocolStack channel(JChannel ch)    {this.channel=ch; return this;}
+    public ProtocolStack setChannel(JChannel ch) {return channel(ch);}
+    public TP            transport()             {return getTransport();}
 
     /** Returns all protocols in a list, from top to bottom. <em>These are not copies of protocols,
      so modifications will affect the actual instances !</em> */
@@ -213,13 +211,11 @@ public class ProtocolStack extends Protocol {
         return v;
     }
 
-
     /** Returns the bottom most protocol */
     public TP getTransport() {
         Protocol bottom=getBottomProtocol();
         return bottom instanceof TP? (TP)bottom : null;
     }
-
 
     public Map<String,Map<String,Object>> dumpStats() {
         Map<String,Map<String,Object>> retval=new HashMap<>(); // no need to be sorted, we need order of protocols as in the config!
@@ -234,7 +230,6 @@ public class ProtocolStack extends Protocol {
         }
         return retval;
     }
-
 
     public Map<String,Map<String,Object>> dumpStats(final String protocol_name, List<String> attrs) {
         List<Protocol> prots=null;
@@ -453,8 +448,6 @@ public class ProtocolStack extends Protocol {
         }
     }
 
-
-
     /**
      * Adds a protocol at the tail of the protocol list
      * @since 2.11
@@ -488,19 +481,6 @@ public class ProtocolStack extends Protocol {
         }
         return this;
     }
-
-    /**
-     * Adds a list of protocols
-     * @param prots
-     * @return
-     * @since 2.1
-     */
-    public ProtocolStack addProtocols(List<Protocol> prots) {
-        if(prots != null)
-            prots.forEach(this::addProtocol);
-        return this;
-    }
-
 
     /**
      * Inserts an already created (and initialized) protocol into the protocol list. Sets the links
@@ -568,7 +548,6 @@ public class ProtocolStack extends Protocol {
         insertProtocolInStack(prot, neighbor,  position);
     }
 
-
     @SafeVarargs
     public final void insertProtocol(Protocol prot, Position position, Class<? extends Protocol>... neighbor_prots) throws Exception {
         if(neighbor_prots == null) throw new IllegalArgumentException("neighbor_prots is null");
@@ -578,20 +557,24 @@ public class ProtocolStack extends Protocol {
         insertProtocolInStack(prot, neighbor,  position);
     }
 
-
     public void insertProtocolAtTop(Protocol prot) {
+        insertProtocolAtTop(prot, true);
+    }
+
+    public void insertProtocolAtTop(Protocol prot, boolean drop_if_already_present) {
         if(prot == null)
             throw new IllegalArgumentException("prot needs to be non-null");
 
         // check if prot already exists (we cannot have more than 1 protocol of a given class)
-        Class<? extends Protocol> clazz=prot.getClass();
-        Protocol existing_instance=findProtocol(clazz);
-        if(existing_instance != null)
-            return;
-
+        if(drop_if_already_present) {
+            Class<? extends Protocol> clazz=prot.getClass();
+            Protocol existing_instance=findProtocol(clazz);
+            if(existing_instance != null)
+                return;
+        }
         top_prot.up_prot=prot;
         prot.down_prot=top_prot;
-        prot.up_prot=this;
+        prot.up_prot=prot.stack=this;
         top_prot=prot;
         Address local_address=getTransport() != null? getTransport().getAddress() : null;
         if(local_address != null)
@@ -623,7 +606,6 @@ public class ProtocolStack extends Protocol {
         return this;
     }
 
-
     @SafeVarargs
     public final <T extends Protocol> T removeProtocol(Class<? extends Protocol>... protocols) {
         for(Class<? extends Protocol> cl: protocols) {
@@ -633,7 +615,6 @@ public class ProtocolStack extends Protocol {
         }
         return null;
     }
-
 
     public <T extends Protocol> T removeProtocol(Class<? extends Protocol> prot) {
         if(prot == null)
@@ -942,7 +923,6 @@ public class ProtocolStack extends Protocol {
     }
 
 
-
     /*--------------------------- Protocol functionality ------------------------------*/
     public String getName()  {return "ProtocolStack";}
 
@@ -969,8 +949,6 @@ public class ProtocolStack extends Protocol {
     public CompletableFuture<Object> down(Message msg, boolean async) {
         return top_prot != null? top_prot.down(msg, async) : null;
     }
-
-
 
     protected static void callAfterCreationHook(Protocol prot, String classname) throws Exception {
         if(classname == null || prot == null)

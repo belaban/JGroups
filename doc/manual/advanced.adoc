@@ -3148,7 +3148,7 @@ The member in which `switchToNewConfiguration(String new_config)` is called, per
 ===== Caveats
 The above implementation has a few caveats, described below.
 
-Because the new stack is created and connected before the old one os destroyed, port numbers will differ. For example,
+Because the new stack is created and connected before the old one is destroyed, port numbers will differ. For example,
 if we have old member `A` listen on port `7800`, a new member `A` will listen on port `7801` (or higher, if taken).
 
 This has the following ramifications:

@@ -1,9 +1,6 @@
 package org.jgroups;
 
-import org.jgroups.admin.Admin;
-import org.jgroups.admin.AdminHeader;
-import org.jgroups.admin.ProbeAdminHandler;
-import org.jgroups.admin.SwitchAdminHandler;
+import org.jgroups.admin.*;
 import org.jgroups.annotations.MBean;
 import org.jgroups.annotations.ManagedAttribute;
 import org.jgroups.annotations.ManagedOperation;
@@ -73,18 +70,17 @@ public class JChannel implements Closeable {
     protected List<AddressGenerator>                address_generators;
     protected final Promise<StateTransferResult>    state_promise=new Promise<>();
     protected boolean                               state_transfer_supported; // true if state transfer prot is in the stack
-    protected ProbeHandler                          probe_handler=new JChannelProbeHandler(this);
+    protected JChannelProbeHandler                  probe_handler=new JChannelProbeHandler(this.stack());
     protected Admin                                 admin=new Admin(this)
-                                                      .register("probe", new ProbeAdminHandler(this))
-                                                      .register("switch", new SwitchAdminHandler(this));
+                                                      .register(ProbeAdminHandler.KEY,  new ProbeAdminHandler(this))
+                                                      .register(SwitchAdminHandler.KEY, new SwitchAdminHandler(this))
+                                                      .register(DrainHandler.KEY,       new DrainHandler(this));
 
     @ManagedAttribute(description="Whether or not to discard messages sent by this channel",writable=true)
     protected boolean                               discard_own_messages;
 
     // https://issues.redhat.com/browse/JGRP-2922
     protected final Lock                            lock=new ReentrantLock();
-
-
 
 
 
@@ -159,6 +155,7 @@ public class JChannel implements Closeable {
      */
     public JChannel(List<Protocol> protocols) throws Exception {
         prot_stack=new ProtocolStack().setChannel(this);
+        probe_handler.stack(prot_stack);
         for(Protocol prot: protocols) {
             if(prot != null) {
                 prot_stack.addProtocol(prot);
@@ -203,12 +200,13 @@ public class JChannel implements Closeable {
     public boolean       getDiscardOwnMessages()             {return discard_own_messages;}
     public JChannel      setDiscardOwnMessages(boolean flag) {discard_own_messages=flag; return this;}
     public ProbeHandler  probeHandler()                      {return probe_handler;}
-    public JChannel      probeHandler(ProbeHandler h)        {this.probe_handler=h; return this;}
+    public JChannel      probeHandler(JChannelProbeHandler h){this.probe_handler=h; return this;}
 
     public JChannel stack(ProtocolStack st, boolean delete_old_stack) {
         ProtocolStack old_stack=prot_stack;
         this.prot_stack=st;
         this.prot_stack.setChannel(this);
+        probe_handler.stack(st);
         if(old_stack != null && delete_old_stack) {
             old_stack.stopStack(cluster_name);
             old_stack.destroy();
@@ -827,6 +825,7 @@ public class JChannel implements Closeable {
         configs.forEach(ProtocolConfiguration::substituteVariables);
         prot_stack=new ProtocolStack(this);
         prot_stack.setup(configs, configurator); // Setup protocol stack (creates protocol, calls init() on them)
+        probe_handler.stack(prot_stack);
         admin.init();
         return this;
     }

@@ -2,6 +2,8 @@ package org.jgroups.admin;
 
 import org.jgroups.JChannel;
 import org.jgroups.Message;
+import org.jgroups.logging.Log;
+import org.jgroups.logging.LogFactory;
 
 /**
  * Handles requests / responses in {@link Admin}
@@ -11,6 +13,7 @@ import org.jgroups.Message;
 public abstract class AdminHandler {
     public static final String OK="OK: ", FAIL="FAIL: ";
     protected final JChannel   ch;
+    protected final Log        log=LogFactory.getLog(getClass());
 
     protected AdminHandler(JChannel ch) {
         this.ch=ch;
@@ -32,7 +35,7 @@ public abstract class AdminHandler {
             ch.send(msg);
         }
         catch(Exception e) {
-            ch.log().error("%s: failed sending request: %s", ch.address(), e.getMessage());
+            log.error("%s: failed sending request: %s", ch.address(), e.getMessage());
         }
     }
 
@@ -46,7 +49,7 @@ public abstract class AdminHandler {
             ch.send(msg);
         }
         catch(Exception e) {
-            ch.log().error("%s: failed sending response: %s", ch.address(), e.getMessage());
+            log.error("%s: failed sending response: %s", ch.address(), e.getMessage());
         }
     }
 

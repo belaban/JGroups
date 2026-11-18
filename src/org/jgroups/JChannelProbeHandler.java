@@ -5,6 +5,7 @@ import org.jgroups.logging.Log;
 import org.jgroups.logging.LogFactory;
 import org.jgroups.stack.DiagnosticsHandler;
 import org.jgroups.stack.Protocol;
+import org.jgroups.stack.ProtocolStack;
 import org.jgroups.util.Metrics;
 import org.jgroups.util.Util;
 
@@ -22,18 +23,17 @@ import java.util.stream.Stream;
  * @since  4.0
  */
 public class JChannelProbeHandler implements DiagnosticsHandler.ProbeHandler {
-    protected JChannel ch;
-    protected Log      log;
+    protected ProtocolStack stack;
+    protected final Log     log;
 
-    public JChannelProbeHandler(JChannel ch) {
-        this.ch=ch;
-        log=LogFactory.getLog(ch.getClass());
+    public JChannelProbeHandler(ProtocolStack stack) {
+        this.stack=stack;
+        log=LogFactory.getLog(JChannel.class);
     }
 
-    public JChannel channel()            {return ch;}
-    public void     channel(JChannel ch) {this.ch=ch;}
-    public Log      log()                {return log;}
-    public void     log(Log log)         {this.log=log;}
+    public JChannel             channel()              {return stack.channel();}
+    public JChannelProbeHandler stack(ProtocolStack s) {this.stack=s; return this;}
+    public Log                  log()                  {return log;}
 
     public Map<String, String> handleProbe(String... keys) {
         Map<String,String> map=new TreeMap<>();
@@ -63,7 +63,7 @@ public class JChannelProbeHandler implements DiagnosticsHandler.ProbeHandler {
                 continue;
             }
             if(key.startsWith("metrics")) {
-                Map<String,Map<String,Metrics.Entry<Object>>> m=Metrics.extract(ch, Metrics.IS_NUMBER);
+                Map<String,Map<String,Metrics.Entry<Object>>> m=Metrics.extract(stack, Metrics.IS_NUMBER);
                 Map<String,Map<String,Metrics.Entry<Number>>> metrics=Metrics.convert(m);
                 StringBuilder sb=new StringBuilder();
                 for(Map.Entry<String,Map<String,Metrics.Entry<Number>>> e: metrics.entrySet()) {
@@ -173,7 +173,7 @@ public class JChannelProbeHandler implements DiagnosticsHandler.ProbeHandler {
             else
                 protocol=key.substring(0, index);
 
-            Protocol prot=ch.getProtocolStack().findProtocol(protocol);
+            Protocol prot=stack.findProtocol(protocol);
             if(prot != null) {
                 String tmp=key.substring(index+1);
                 int left=tmp.indexOf('['), right=left != -1? tmp.indexOf(']', left) : -1;
@@ -220,10 +220,9 @@ public class JChannelProbeHandler implements DiagnosticsHandler.ProbeHandler {
         return String.format("%s monitoring supported: %b, %s monitoring enabled: %b", tmp, supported, tmp, supported && flag);
     }
 
-    protected JChannel resetAllStats() {
-        List<Protocol> prots=ch.getProtocolStack().getProtocols();
+    protected void resetAllStats() {
+        List<Protocol> prots=stack.getProtocols();
         prots.forEach(Protocol::resetStatistics);
-        return ch;
     }
 
     /**
@@ -231,7 +230,7 @@ public class JChannelProbeHandler implements DiagnosticsHandler.ProbeHandler {
      * @return A map of protocol names as keys and maps (of attribute names and values) as values
      */
     protected Map<String,Map<String,Object>> dumpAttrsAllProtocols() {
-        return ch.dumpStats();
+        return stack.dumpStats();
     }
 
     /**
@@ -242,7 +241,7 @@ public class JChannelProbeHandler implements DiagnosticsHandler.ProbeHandler {
      * @return A map of protocol names as keys and maps (of attribute names and values) as values
      */
     protected Map<String,Map<String,Object>> dumpAttrsSelectedProtocol(String protocol_name, List<String> attrs) {
-        return ch.dumpStats(protocol_name, attrs);
+        return stack.dumpStats(protocol_name, attrs);
     }
 
     protected void handleJmx(Map<String,String> map, String input) {
@@ -289,7 +288,7 @@ public class JChannelProbeHandler implements DiagnosticsHandler.ProbeHandler {
 
     protected void listOperations(Map<String, String> map, String key) {
         if(!key.contains("=")) {
-            map.put("ops", listAllOperations(ch.getProtocolStack().getProtocols()));
+            map.put("ops", listAllOperations(stack.getProtocols()));
             return;
         }
         String p=key.substring(key.indexOf("=")+1).trim();
@@ -298,7 +297,7 @@ public class JChannelProbeHandler implements DiagnosticsHandler.ProbeHandler {
             map.put("ops", ReflectUtils.listOperations(cl));
         }
         catch(Exception e) {
-            log.warn("%s: protocol %s not found", ch.getAddress(), p);
+            log.warn("%s: protocol %s not found", channel().getAddress(), p);
         }
     }
 
@@ -323,13 +322,13 @@ public class JChannelProbeHandler implements DiagnosticsHandler.ProbeHandler {
         Protocol prot=null;
         try {
             Class<? extends Protocol> cl=Util.loadProtocolClass(prot_name, this.getClass());
-            prot=ch.getProtocolStack().findProtocol(cl);
+            prot=stack.findProtocol(cl);
         }
         catch(Exception e) {
         }
 
         if(prot == null)
-            prot=ch.getProtocolStack().findProtocol(prot_name);
+            prot=stack.findProtocol(prot_name);
         if(prot == null) {
             log.error("protocol %s not found", prot_name);
             return; // less drastic than throwing an exception...
@@ -345,7 +344,7 @@ public class JChannelProbeHandler implements DiagnosticsHandler.ProbeHandler {
     }
 
     protected void handleAttrWrite(String protocol_name, String attr_name, String attr_value) throws Exception {
-        final Object target=ch.getProtocolStack().findProtocol(protocol_name);
+        final Object target=stack.findProtocol(protocol_name);
         if(target == null) {
             log.error("protocol %s not found", protocol_name);
             return;

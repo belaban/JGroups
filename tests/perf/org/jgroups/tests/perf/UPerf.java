@@ -1,6 +1,8 @@
 package org.jgroups.tests.perf;
 
 import org.jgroups.*;
+import org.jgroups.admin.Admin;
+import org.jgroups.admin.SwitchAdminHandler;
 import org.jgroups.annotations.Property;
 import org.jgroups.blocks.MethodCall;
 import org.jgroups.blocks.RequestOptions;
@@ -57,7 +59,7 @@ public class UPerf implements Receiver {
     @Property protected double  read_percentage=0.8; // 80% reads, 20% writes
     @Property protected boolean print_invokers;
     @Property protected boolean print_details;
-    @Property protected long    rpc_timeout=0;
+    @Property protected long    rpc_timeout=15_000;
     // ... add your own here, just don't forget to annotate them with @Property
     // =======================================================
 
@@ -76,7 +78,7 @@ public class UPerf implements Receiver {
 
     private byte[]                BUFFER=new byte[msg_size];
     protected static final String format=
-      "[1] Start test [2] View [4] Threads (%d) [6] Time (%,ds) [7] Msg size (%s)" +
+      "[1] Start test [2] View [4] Threads (%d) [6] Time (%,ds) [7] Msg size (%s) [9] change config" +
         "\n[o] OOB (%b) [t] RPC timeout (%,dms) [a] Anycast count (%d) [r] Read percentage (%.2f) " +
         "\n[d] print details (%b)  [i] print invokers (%b)" +
         "\n[v] Version [x] Exit [X] Exit all\n";
@@ -332,6 +334,18 @@ public class UPerf implements Receiver {
                     case '7':
                         changeFieldAcrossCluster(MSG_SIZE, Util.readIntFromStdin("Message size: "));
                         break;
+                    case '9':
+                        String new_cfg=Util.readStringFromStdin("new configuration: ");
+                        Admin admin=channel.admin();
+                        SwitchAdminHandler h=admin.get(SwitchAdminHandler.KEY);
+                        h.listener((p, m) -> System.out.printf("-- [switch / %.2f %% done]: %s\n", p, m));
+                        long start=System.nanoTime();
+                        boolean result=h.switchToNewConfiguration(new_cfg);
+                        long time2=System.nanoTime()-start;
+                        System.out.printf("== result of attempting to switch to %s: %b (%s)\n",
+                                          "tcp-new.xml", result, Util.printTime(time2));
+                        h.listener(null);
+                        break;
                     case 'a':
                         int tmp=getAnycastCount();
                         if(tmp >= 0)
@@ -551,6 +565,11 @@ public class UPerf implements Receiver {
                 catch(Throwable t) {
                     if(running)
                         t.printStackTrace();
+
+                    running=false; // todo: remove!!
+
+                    if(!channel.isConnected())
+                        running=false;
                 }
             }
         }

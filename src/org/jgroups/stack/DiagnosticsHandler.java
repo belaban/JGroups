@@ -178,6 +178,7 @@ public class DiagnosticsHandler extends ReceiverAdapter implements Closeable {
 
     public DiagnosticsHandler stop() {
         Util.close(udp_runner, tcp_runner);
+        handlers.clear();
         return this; // only stops if running
     }
 
