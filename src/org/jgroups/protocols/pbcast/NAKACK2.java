@@ -139,10 +139,10 @@ public class NAKACK2 extends Protocol implements DiagnosticsHandler.ProbeHandler
 
 
     @ManagedAttribute(description="Number of messages sent",type=AttributeType.SCALAR)
-    protected int     num_messages_sent;
+    protected final AtomicInteger num_messages_sent=new AtomicInteger();
 
     @ManagedAttribute(description="Number of messages received",type=AttributeType.SCALAR)
-    protected int     num_messages_received;
+    protected final AtomicInteger num_messages_received=new AtomicInteger();
 
     protected static final Message DUMMY_OOB_MSG=new EmptyMessage().setFlag(OOB);
 
@@ -304,11 +304,11 @@ public class NAKACK2 extends Protocol implements DiagnosticsHandler.ProbeHandler
     public boolean sendsCanBlock() {return sends_can_block;}
     public NAKACK2 sendsCanBlock(boolean s) {this.sends_can_block=s; return this;}
 
-    public int getNumMessagesSent() {return num_messages_sent;}
-    public NAKACK2 setNumMessagesSent(int n) {this.num_messages_sent=n; return this;}
+    public int     getNumMessagesSent()          {return num_messages_sent.get();}
+    public NAKACK2 setNumMessagesSent(int n)     {this.num_messages_sent.set(n); return this;}
 
-    public int getNumMessagesReceived() {return num_messages_received;}
-    public NAKACK2 setNumMessagesReceived(int n) {this.num_messages_received=n; return this;}
+    public int     getNumMessagesReceived()      {return num_messages_received.get();}
+    public NAKACK2 setNumMessagesReceived(int n) {this.num_messages_received.set(n); return this;}
 
     public int     getMaxBatchSize() {return max_batch_size;}
     public NAKACK2 setMaxBatchSize(int s) {max_batch_size=s; return this;}
@@ -472,7 +472,8 @@ public class NAKACK2 extends Protocol implements DiagnosticsHandler.ProbeHandler
 
     @ManagedOperation(description="Resets all statistics")
     public void resetStats() {
-        num_messages_sent=num_messages_received=0;
+        num_messages_sent.set(0);
+        num_messages_received.set(0);
         xmit_reqs_received.reset();
         xmit_reqs_sent.reset();
         xmit_rsps_received.reset();
@@ -819,7 +820,7 @@ public class NAKACK2 extends Protocol implements DiagnosticsHandler.ProbeHandler
         if(is_trace)
             log.trace("%s --> [all]: #%d", local_addr, msg_id);
         down_prot.down(msg); // if this fails, since msg is in sent_msgs, it can be retransmitted
-        num_messages_sent++;
+        num_messages_sent.incrementAndGet();
 
         if(resend_last_seqno && last_seqno_resender != null)
             last_seqno_resender.skipNext();
@@ -842,7 +843,7 @@ public class NAKACK2 extends Protocol implements DiagnosticsHandler.ProbeHandler
             return;
         }
 
-        num_messages_received++;
+        num_messages_received.incrementAndGet();
         boolean loopback=local_addr.equals(sender);
 
         // If the message was sent by myself, then it is already in the table and we don't need to add it. If not,
@@ -873,7 +874,7 @@ public class NAKACK2 extends Protocol implements DiagnosticsHandler.ProbeHandler
             return;
         }
         int size=mb.size();
-        num_messages_received+=size;
+        num_messages_received.addAndGet(size);
         boolean loopback=local_addr.equals(sender), oob=mb.mode() == MessageBatch.Mode.OOB;
         boolean added=loopback || buf.add(mb, SEQNO_GETTER, !oob, oob? DUMMY_OOB_MSG : null);
 
