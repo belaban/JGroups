@@ -5,12 +5,14 @@ import org.jgroups.Message;
 import org.jgroups.annotations.ManagedAttribute;
 import org.jgroups.annotations.Property;
 import org.jgroups.stack.Protocol;
+import org.jgroups.util.FastArray;
 import org.jgroups.util.MessageBatch;
 
 import java.io.DataInput;
 import java.io.DataOutput;
 import java.io.IOException;
 import java.util.Iterator;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.LongAdder;
 import java.util.function.Supplier;
@@ -33,6 +35,7 @@ public class VERSION extends Protocol {
     public VERSION version(int version) {this.version=version; return this;}
     public long    dropped()            {return dropped.sum();}
 
+    protected final List<Message> dropped_msgs=new FastArray<>();
 
     @Override
     public void resetStats() {
@@ -80,6 +83,7 @@ public class VERSION extends Protocol {
     protected void drop(int other_version, Message msg) {
         log.trace("%s: dropped message from %s due to version mismatch (my version: %d, received version: %d) hdrs: %s",
                   local_addr, msg.src(), version, other_version, msg.printHeaders());
+        dropped_msgs.add(msg);
     }
 
 
