@@ -4455,49 +4455,40 @@ public class Util {
         return new ConcurrentHashMap<>(CCHM_INITIAL_CAPACITY,CCHM_LOAD_FACTOR,CCHM_CONCURRENCY_LEVEL);
     }
 
-    public static synchronized ServerSocket createServerSocket(SocketFactory factory, String service_name, InetAddress bind_addr,
+    public static ServerSocket createServerSocket(SocketFactory factory, String service_name, InetAddress bind_addr,
                                                   int start_port, int end_port, int recv_buf_size) throws Exception {
-        ServerSocket ret=null;
-        try {
-            ret=factory.createServerSocket(service_name);
-            ret.setReuseAddress(true);
-            if(recv_buf_size > 0)
-                ret.setReceiveBufferSize(recv_buf_size); // https://issues.redhat.com/browse/JGRP-2504
-            Util.bind(ret, bind_addr, start_port, end_port);
-            return ret;
-        }
-        catch(Exception e) {
-            Util.close(ret);
-            throw e; // return null;
-        }
+        return createServerSocket(factory, service_name, bind_addr, start_port, end_port, recv_buf_size, true);
     }
 
+    public static synchronized ServerSocket createServerSocket(SocketFactory factory, String service_name, InetAddress bind_addr,
+                                                               int start_port, int end_port, int recv_buf_size,
+                                                               boolean reuse_addr) throws Exception {
+        if(end_port < start_port)
+            throw new IllegalArgumentException(String.format("start_port (%d) needs to be <= end_port (%d", start_port, end_port));
 
-
-
-    public static void bind(ServerSocket srv_sock, InetAddress bind_addr,
-                            int start_port, int end_port) throws Exception {
-        int original_start_port=start_port;
-
-        while(true) {
+        for(int i=start_port; i <= end_port; i++) {
+            ServerSocket ret=null;
             try {
-                InetSocketAddress sock_addr=new InetSocketAddress(bind_addr, start_port);
-                srv_sock.bind(sock_addr);
-                break;
+                ret=factory.createServerSocket(service_name);
+                ret.setReuseAddress(reuse_addr);
+                if(recv_buf_size > 0)
+                    ret.setReceiveBufferSize(recv_buf_size); // https://issues.redhat.com/browse/JGRP-2504
+                InetSocketAddress sock_addr=new InetSocketAddress(bind_addr, i);
+                ret.bind(sock_addr);
+                return ret;
             }
-            catch(SocketException bind_ex) {
-                if(start_port == end_port)
-                    throw new BindException("No available port to bind to in range [" + original_start_port + " .. " + end_port + "]");
+            catch(IOException io_ex) {
+                Util.close(ret);
                 if(bind_addr != null && !bind_addr.isLoopbackAddress() && !bind_addr.isAnyLocalAddress()) {
                     NetworkInterface nic=NetworkInterface.getByInetAddress(bind_addr);
                     if(nic == null)
-                        throw new BindException("bind_addr " + bind_addr + " is not a valid interface: " + bind_ex);
+                        throw new BindException("bind_addr " + bind_addr + " is not a valid interface: " + io_ex);
                 }
-                start_port++;
             }
-        }
-    }
 
+        }
+        throw new BindException("No available port to bind to in range [" + start_port + " .. " + end_port + "]");
+    }
 
     public static void bind(Socket sock, InetAddress bind_addr, int start_port, int end_port) throws Exception {
         int original_start_port=start_port;
@@ -4520,7 +4511,6 @@ public class Util {
             }
         }
     }
-
 
     public static ServerSocketChannel createServerSocketChannel(SocketFactory factory,String service_name, InetAddress bind_addr,
                                                                 int start_port, int end_port, int recv_buf_size) throws Exception {

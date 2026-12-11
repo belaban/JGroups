@@ -30,8 +30,8 @@ public class BindRace {
       listen.invoke(i1, 50);    System.out.println("a1 listen OK");
       try { listen.invoke(i2, 50); } catch (Exception e) { System.out.println("a2 listen FAILED: " + e.getCause()); }
       // Now JGroups Util.bind loop continues with the same socket on the next ports
-      try {
+      /*try {
          org.jgroups.util.Util.bind(a2, addr, p + 1, p + 10);
-      } catch (Exception e) { System.out.println("a2 Util.bind(" + (p+1) + ".." + (p+10) + "): " + e); }
+      } catch (Exception e) { System.out.println("a2 Util.bind(" + (p+1) + ".." + (p+10) + "): " + e); }*/
    }
 }

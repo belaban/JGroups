@@ -91,11 +91,10 @@ public final class ResourceManager {
 	}
 
     private static int getNextTCPPort(InetAddress bind_addr, int start_port) throws Exception {
-        try(ServerSocket sock=new ServerSocket()) {
-            sock.setReuseAddress(false);
-            Util.bind(sock, bind_addr, start_port, start_port+100);
-            return sock.getLocalPort();
-        }
+		SocketFactory f=new DefaultSocketFactory();
+		try(ServerSocket ret=Util.createServerSocket(f, "dummy", bind_addr, start_port, start_port+100, 500, false)) {
+			return ret.getLocalPort();
+		}
     }
 
 	public static void main(String[] args) throws Exception {
