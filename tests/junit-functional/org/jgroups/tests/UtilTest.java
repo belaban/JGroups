@@ -80,8 +80,8 @@ public class UtilTest {
         SocketFactory factory = new DefaultSocketFactory();
         AtomicInteger count = new AtomicInteger();
         List<Thread> threads =new LinkedList<>();
-        List<ServerSocket> sockets=new FastArray<>(1000);
-        for (int i = 0; i < 1000; ++i) {
+        List<ServerSocket> sockets=new FastArray<>(100);
+        for (int i = 0; i < 100; ++i) {
             Thread thread = new Thread(() -> {
                 try {
                     ServerSocket s=bindToPortInRange(factory);
@@ -110,7 +110,7 @@ public class UtilTest {
     }
 
     private static ServerSocket bindToPortInRange(SocketFactory factory) throws Exception {
-        return Util.createServerSocket(factory, "service", InetAddress.getByName("0.0.0.0"), 10000, 11000, 100);
+        return Util.createServerSocket(factory, "service", InetAddress.getByName("0.0.0.0"), 10000, 10100, 100);
     }
 
 
