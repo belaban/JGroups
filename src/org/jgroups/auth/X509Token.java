@@ -8,14 +8,12 @@ import javax.crypto.BadPaddingException;
 import javax.crypto.Cipher;
 import javax.crypto.IllegalBlockSizeException;
 import javax.crypto.NoSuchPaddingException;
-import java.io.DataInput;
-import java.io.DataOutput;
-import java.io.FileInputStream;
-import java.io.InputStream;
-import java.io.IOException;
+import java.io.*;
 import java.security.*;
 import java.security.cert.CertificateException;
 import java.security.cert.X509Certificate;
+import java.util.concurrent.locks.Lock;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * This is an example of using a preshared token that is encrypted using an X509 certificate for
@@ -55,6 +53,8 @@ public class X509Token extends AuthToken {
     @Property(exposeAsManagedAttribute=false)
     protected String        auth_value;
 
+    protected byte[]        auth_value_bytes;
+
     @Property
     protected String        cipher_type = "RSA";
 
@@ -64,6 +64,8 @@ public class X509Token extends AuthToken {
     private Cipher          cipher;
     private PrivateKey      certPrivateKey;
     private X509Certificate certificate;
+
+    protected final Lock    lock=new ReentrantLock(); // serialize access to cipher.init()/doFinal()
 
     public X509Token() {
         // need an empty constructor
@@ -87,6 +89,12 @@ public class X509Token extends AuthToken {
         return this;
     }
 
+    @Override
+    public void init() throws Exception {
+        super.init();
+        auth_value_bytes=auth_value.getBytes();
+    }
+
     public String getName() {
         return X509Token.class.getName();
     }
@@ -104,15 +112,21 @@ public class X509Token extends AuthToken {
                 return false;
             }
 
+            lock.lock();
             try {
                 this.cipher.init(Cipher.DECRYPT_MODE, this.certPrivateKey);
-                String serverBytes = new String(this.cipher.doFinal(serverToken.encryptedToken));
-                if ((serverBytes.equalsIgnoreCase(this.auth_value))) {
+                byte[] serverBytes=this.cipher.doFinal(serverToken.encryptedToken);
+                if(auth_value_bytes == null)
+                    auth_value_bytes=auth_value.getBytes();
+                if (MessageDigest.isEqual(serverBytes, this.auth_value_bytes)) {
                     log.debug("X509 authentication passed");
                     return true;
                 }
             } catch (Exception e) {
                 log.error(e.toString());
+            }
+            finally {
+                lock.unlock();
             }
         }
         return false;
