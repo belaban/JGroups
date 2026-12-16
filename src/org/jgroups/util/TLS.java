@@ -189,7 +189,7 @@ public class TLS implements Lifecycle {
     }
 
     /** SSLParameters.setNamedGroups() was added in JDK 20; invoked reflectively as we compile with release 17 */
-    protected static void applyNamedGroups(SSLParameters params, String[] groups) {
+    public static void applyNamedGroups(SSLParameters params, String[] groups) {
         try {
             SSLParameters.class.getMethod("setNamedGroups", String[].class).invoke(params, (Object)groups);
         }

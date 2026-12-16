@@ -12,6 +12,7 @@ import org.jgroups.conf.AttributeType;
 import org.jgroups.stack.IpAddress;
 import org.jgroups.util.Runner;
 import org.jgroups.util.SslContextFactory;
+import org.jgroups.util.TLS;
 import org.jgroups.util.Tuple;
 import org.jgroups.util.Util;
 
@@ -167,6 +168,11 @@ public class SSL_KEY_EXCHANGE extends KeyExchange {
     @Property(description="The SSL security provider. Defaults to null, which will use the default JDK provider.")
     protected String          ssl_provider;
 
+    @Property(description="The list of named groups (key exchange), in order of preference, e.g. " +
+      "X25519MLKEM768,x25519,secp256r1. Used for post-quantum (hybrid) key exchange. Requires JDK 20+ and a " +
+      "provider that supports the groups")
+    protected String[]        named_groups;
+
     @Property(description="Timeout (in ms) for a socket read. This applies for example to the initial SSL handshake, " +
       "e.g. if the client connects to a non-JGroups service accidentally running on the same port",type=AttributeType.TIME)
     protected int             socket_timeout=1000;
@@ -212,6 +218,8 @@ public class SSL_KEY_EXCHANGE extends KeyExchange {
     public boolean          getRequireClientAuthentication()               {return require_client_authentication;}
     public SSL_KEY_EXCHANGE setRequireClientAuthentication(boolean b)      {this.require_client_authentication=b; return this;}
     public SSL_KEY_EXCHANGE setSslProtocol(String protocol)                {this.ssl_protocol=protocol; return this;}
+    public String[]         getNamedGroups()                               {return named_groups;}
+    public SSL_KEY_EXCHANGE setNamedGroups(String[] groups)                {this.named_groups=groups; return this;}
     public int              getSocketTimeout()                             {return socket_timeout;}
     public SSL_KEY_EXCHANGE setSocketTimeout(int timeout)                  {this.socket_timeout=timeout; return this;}
     public String           getSessionVerifierClass()                      {return session_verifier_class;}
@@ -359,6 +367,7 @@ public class SSL_KEY_EXCHANGE extends KeyExchange {
             server_ssl_ctx_reloader.reload(); // try to reload ssl context before handshake
             client_sock.setEnabledProtocols(getProtocols(client_sock.getEnabledProtocols()));
             client_sock.setEnabledCipherSuites(getEnabledCipherSuites(client_sock.getEnabledCipherSuites()));
+            applyNamedGroups(client_sock);
             client_sock.startHandshake();
             SSLSession sslSession=client_sock.getSession();
 
@@ -450,6 +459,7 @@ public class SSL_KEY_EXCHANGE extends KeyExchange {
                 sslServerSocket.setNeedClientAuth(require_client_authentication);
                 sslServerSocket.setEnabledProtocols(getProtocols(sslServerSocket.getEnabledProtocols()));
                 sslServerSocket.setEnabledCipherSuites(getEnabledCipherSuites(sslServerSocket.getEnabledCipherSuites()));
+                applyNamedGroups(sslServerSocket);
                 return sslServerSocket;
             }
             catch(Throwable t) {
@@ -472,6 +482,7 @@ public class SSL_KEY_EXCHANGE extends KeyExchange {
                 sock=(SSLSocket)sslSocketFactory.createSocket(dest.getIpAddress(), port+i);
                 sock.setSoTimeout(socket_timeout);
                 sock.setEnabledCipherSuites(getEnabledCipherSuites(sock.getEnabledCipherSuites()));
+                applyNamedGroups(sock);
                 sock.startHandshake();
                 SSLSession sslSession=sock.getSession();
 
@@ -498,6 +509,7 @@ public class SSL_KEY_EXCHANGE extends KeyExchange {
             sock.setSoTimeout(socket_timeout);
             sock.setEnabledProtocols(getProtocols(sock.getEnabledProtocols()));
             sock.setEnabledCipherSuites(getEnabledCipherSuites(sock.getEnabledCipherSuites()));
+            applyNamedGroups(sock);
             sock.startHandshake();
             SSLSession sslSession=sock.getSession();
 
@@ -522,5 +534,21 @@ public class SSL_KEY_EXCHANGE extends KeyExchange {
 
     private String[] getEnabledCipherSuites(String[] defaultCipherSuites) {
         return enabled_ciphers != null ? enabled_ciphers : defaultCipherSuites;
+    }
+
+    private void applyNamedGroups(SSLSocket sock) {
+        if(named_groups == null)
+            return;
+        SSLParameters params=sock.getSSLParameters();
+        TLS.applyNamedGroups(params, named_groups);
+        sock.setSSLParameters(params);
+    }
+
+    private void applyNamedGroups(SSLServerSocket sock) {
+        if(named_groups == null)
+            return;
+        SSLParameters params=sock.getSSLParameters();
+        TLS.applyNamedGroups(params, named_groups);
+        sock.setSSLParameters(params);
     }
 }
