@@ -8,7 +8,9 @@ import javax.net.ssl.SNIMatcher;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLParameters;
 import javax.net.ssl.SSLServerSocket;
+import javax.net.ssl.SSLSocket;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -27,6 +29,11 @@ public class TLS implements Lifecycle {
 
     @Property(description="The list of cipher suites")
     protected String[]         cipher_suites;
+
+    @Property(description="The list of named groups (key exchange), in order of preference, e.g. " +
+      "X25519MLKEM768,x25519,secp256r1. Used for post-quantum (hybrid) key exchange. Requires JDK 20+ and a " +
+      "provider that supports the groups")
+    protected String[]         named_groups;
 
     @Property(description="The security provider. Defaults to null, which will use the default JDK provider")
     protected String           provider;
@@ -72,7 +79,10 @@ public class TLS implements Lifecycle {
     public TLS setProtocols(String[] p)           {this.protocols=p; return this;}
 
     public String[] getCipherSuites()             {return cipher_suites;}
-    public TLS setCipherSuites(String[] c)        {this.cipher_suites=c; return this;}
+    public TLS setCipherSuites(String[] c)    {this.cipher_suites=c; return this;}
+
+    public String[] getNamedGroups()              {return named_groups;}
+    public TLS setNamedGroups(String[] n)         {this.named_groups=n; return this;}
 
     public String getProvider()                   {return provider;}
     public TLS setProvider(String p)              {this.provider=p; return this;}
@@ -151,6 +161,8 @@ public class TLS implements Lifecycle {
             serverParameters.setProtocols(protocols);
         if(cipher_suites != null)
             serverParameters.setCipherSuites(cipher_suites);
+        if(named_groups != null)
+            applyNamedGroups(serverParameters, named_groups);
         serverParameters.setSNIMatchers(sni_matchers);
         switch(client_auth) {
             case NEED:
@@ -163,7 +175,30 @@ public class TLS implements Lifecycle {
                 break;
         }
         socketFactory.setServerSocketConfigurator(s -> ((SSLServerSocket)s).setSSLParameters(serverParameters));
+        if(named_groups != null) {
+            // the client's key shares determine the key exchange, so named groups are also applied to client sockets
+            socketFactory.setSocketConfigurator(s -> {
+                if(s instanceof SSLSocket client_sock) {
+                    SSLParameters p=client_sock.getSSLParameters();
+                    applyNamedGroups(p, named_groups);
+                    client_sock.setSSLParameters(p);
+                }
+            });
+        }
         return socketFactory;
+    }
+
+    /** SSLParameters.setNamedGroups() was added in JDK 20; invoked reflectively as we compile with release 17 */
+    public static void applyNamedGroups(SSLParameters params, String[] groups) {
+        try {
+            SSLParameters.class.getMethod("setNamedGroups", String[].class).invoke(params, (Object)groups);
+        }
+        catch(NoSuchMethodException e) {
+            throw new IllegalStateException("named_groups requires JDK 20 or higher", e);
+        }
+        catch(Exception e) {
+            throw new IllegalArgumentException("failed setting named groups " + Arrays.toString(groups), e);
+        }
     }
 
 

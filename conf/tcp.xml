@@ -7,7 +7,15 @@
 -->
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="urn:org:jgroups"
         xsi:schemaLocation="urn:org:jgroups http://www.jgroups.org/schema/jgroups.xsd">
-    <include file="${transport-config:tcp-default.xml}" />
+    <include file="${transport-config:tcp-default.xml}"
+             <!-- Example of post-quantum computing enabled TLS. Requires JDK 25 (27 for hybrid key exchange) -->
+             tls.enabled="false"
+             tls.client_auth="NEED"
+             tls.protocols="TLSv1.3"
+             tls.named_groups="X25519MLKEM768,x25519,secp256r1"
+             tls.keystore_path="keystore.jks"
+             tls.keystore_password="password"
+             tls.keystore_alias="server"/>
     <TCPPING async_discovery="true"
              initial_hosts="${jgroups.tcpping.initial_hosts:localhost[7800]}"
              return_entire_cache="${jgroups.tcpping.return_entire_cache:false}"
