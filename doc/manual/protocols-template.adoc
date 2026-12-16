@@ -2045,6 +2045,25 @@ protocols (see <<ENCRYPT>>).
 
 ${SERIALIZE}
 
+[[KEM_KEY_EXCHANGE]]
+===== KEM_KEY_EXCHANGE
+`KEM_KEY_EXCHANGE` is a key exchange protocol (see <<SSL_KEY_EXCHANGE>>) based on a Key Encapsulation Mechanism, by
+default ML-KEM (FIPS 203), which is believed to be secure against attacks by quantum computers. `DH_KEY_EXCHANGE`
+is not.
+
+A joiner sends the public key of a freshly generated KEM key pair to the key server. The key server encapsulates a
+shared secret against it, uses that secret to encrypt the secret group key and sends the KEM ciphertext and the
+encrypted group key back. The joiner decapsulates the ciphertext with its private key and decrypts the group key.
+
+`KEM_KEY_EXCHANGE` requires JDK 24 or higher (ML-KEM is not available in earlier JDKs) and is placed below
+<<ASYM_ENCRYPT>>, which needs `use_external_key_exchange` set to true.
+
+NOTE: As with `DH_KEY_EXCHANGE`, this protocol does not authenticate the key server or the joiner, so it is not immune
+against man-in-the-middle attacks. Use <<SSL_KEY_EXCHANGE>> with `named_groups` (e.g. `X25519MLKEM768`, requires a
+provider supporting hybrid groups) if authentication is required.
+
+${KEM_KEY_EXCHANGE}
+
 [[SSL_KEY_EXCHANGE]]
 ===== SSL_KEY_EXCHANGE
 <<ASYM_ENCRYPT>> uses a built-in key exchange protocol for a requester to fetch the secret group key from the key server

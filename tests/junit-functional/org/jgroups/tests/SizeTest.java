@@ -805,6 +805,22 @@ public class SizeTest {
         _test(hdr);
     }
 
+    public void testKemHeader() throws Exception {
+        byte[] key={'p','u','b','l','i','c'};
+        byte[] encr_secret={'s','e','c','r','e','t'};
+        byte[] version={'v','e','r','s','i','o','n'};
+        for(KEM_KEY_EXCHANGE.KemHeader hdr: new KEM_KEY_EXCHANGE.KemHeader[]{
+          KEM_KEY_EXCHANGE.KemHeader.createSecretKeyRequest(key),
+          KEM_KEY_EXCHANGE.KemHeader.createSecretKeyResponse(key, encr_secret, version)}) {
+            byte[] buf=Util.streamableToByteBuffer(hdr);
+            assert buf.length == hdr.serializedSize();
+            KEM_KEY_EXCHANGE.KemHeader hdr2=Util.streamableFromByteBuffer(KEM_KEY_EXCHANGE.KemHeader::new, buf, 0, buf.length);
+            assert Arrays.equals(hdr.key(), hdr2.key());
+            assert Arrays.equals(hdr.encryptedSecret(), hdr2.encryptedSecret());
+            assert Arrays.equals(hdr.version(), hdr2.version());
+        }
+    }
+
     public void testAdminHeader() throws Exception {
         Header hdr=new AdminHeader("admin", AdminHeader.Type.response);
         _testSize(hdr);
