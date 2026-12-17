@@ -158,7 +158,7 @@ public class SwitchAdminHandler extends AdminHandler {
                 stack.removeProtocol(VERSION.class);
                 break;
             case INSERT_BLOCK:
-                insertBlock(msg.src(), new BLOCK());
+                insertBlock(new BLOCK(), msg.src());
                 break;
             case ROLLBACK_INSERT_BLOCK:
                 stack=ch.stack();
@@ -293,28 +293,28 @@ public class SwitchAdminHandler extends AdminHandler {
         return false;
     }
 
-    /** Make channel use the new stack, delete the old stack */
+    /** Make channel use the new stack, delete the old stack. This operation must not fail, as it cannot be recovered! */
     protected void handleSwitch() {
-        if(tmp_channel == null) { // this should not happen
-            log.error("%s: new stack is null", ch.address());
-            return;
-        }
         ProtocolStack old_stack=ch.stack(), new_stack=tmp_channel.stack();
+
         // Move BLOCK (with all blocked sender threads) to the new stack, either under FORK (if present) or at the top
         final BLOCK block=old_stack.findProtocol(BLOCK.class); // guaranteed to be in old_stack
         Protocol next_prot=block.getDownProtocol();
-        moveBLOCK(block, new_stack);
 
-        // The channel now points to the new stack (with BLOCK in it)
+        // Insert BLOCK (from the old) into the new stack. The old stack still points to it as top_prot
+        insertBlock(block, new_stack);
+
+        // The channel now points to the new stack (with BLOCK in it). New messages will be sent over the new stack
+        // (and block)
         ch.stack(new_stack);
 
         // The old stack needs to change top_prot from BLOCK -> BLOCK.down_prot
         old_stack.topProtocol(next_prot);
         next_prot.setUpProtocol(old_stack);
 
-        // Unblock the sender threads; they will send via the new stack
+        // Unblock the sender threads; they will send their messages via the new stack
         block.unblock();
-        // Make sure all blocked threads have
+        // Make sure all blocked threads have been unblocked and sent their messages
         Util.waitUntilTrue(2000, 50, () -> block.blocked() == 0);
         ch.stack().removeProtocol(block);
         ch.stack().removeProtocol(VERSION.class);
@@ -381,9 +381,9 @@ public class SwitchAdminHandler extends AdminHandler {
         }
     }
 
-    protected void insertBlock(Address sender, BLOCK block) {
+    protected void insertBlock(BLOCK block, Address sender) {
         try {
-            _insertBlock(block, ch.stack());
+            insertBlock(block, ch.stack());
             sendResponse(KEY, new ObjectMessage(sender, "OK: BLOCK inserted successfully"));
         }
         catch(Throwable e) {
@@ -391,19 +391,12 @@ public class SwitchAdminHandler extends AdminHandler {
         }
     }
 
-    protected static void _insertBlock(BLOCK block, ProtocolStack stack) {
+    protected static void insertBlock(BLOCK block, ProtocolStack stack) {
         Protocol prot=stack.findProtocol(FORK.class);
-        if(prot != null) {
-            // If FORK is present -> insert BLOCK just below FORK
+        if(prot != null) // If FORK is present -> insert BLOCK just below FORK
             stack.insertProtocolInStack(block, prot, ProtocolStack.Position.BELOW);
-        }
         else
             stack.insertProtocolAtTop(block);
-    }
-
-    protected static void moveBLOCK(BLOCK block, ProtocolStack new_stack) {
-        // Move BLOCK from the old to the new stack. The old stack still points to it as top_prot
-        _insertBlock(block, new_stack);
     }
 
     protected static void notifyListener(SwitchListener listener, Phase ph, boolean success, long time, double p) {

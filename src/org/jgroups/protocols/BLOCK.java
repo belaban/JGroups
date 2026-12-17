@@ -40,8 +40,13 @@ public class BLOCK extends Protocol {
         // admin messages are alowed to pass
         if(msg.getHeader(Admin.ID) != null)
             return dp.down(msg);
-        blockOnLatch();
-        return dp.down(msg);
+        try {
+            blockOnLatch();
+            return dp.down(msg);
+        }
+        finally {
+            blocked.decrementAndGet();
+        }
     }
 
     @Override
@@ -61,9 +66,6 @@ public class BLOCK extends Protocol {
         }
         catch(InterruptedException e) {
             ;
-        }
-        finally {
-            blocked.decrementAndGet();
         }
     }
 }
