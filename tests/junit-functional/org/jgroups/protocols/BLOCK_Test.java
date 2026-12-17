@@ -55,6 +55,7 @@ public class BLOCK_Test {
         long start=System.nanoTime();
         Util.waitUntil(5000, 50, () -> Stream.of(senders).noneMatch(Thread::isAlive));
         Util.waitUntil(5000, 50, () -> r.size() == NUM, () -> String.format("expected %d but got %d", NUM, r.size()));
+        Util.waitUntil(5000, 50, () -> block.blocked() == 0);
         long time=System.nanoTime()-start;
         System.out.printf("-- received %d messages in %s: %s\n", r.size(), Util.printTime(time), r.list());
     }
