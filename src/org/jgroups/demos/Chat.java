@@ -81,6 +81,17 @@ public class Chat implements Receiver {
                     h.sendProbeRequest(null, cmd);
                     continue;
                 }
+                if(line.equals("/s")) {
+                    SwitchAdminHandler h=channel.admin().get("switch");
+                    h.listener((p, m) -> System.out.printf("-- [switch / %.2f %% done]: %s\n", p, m));
+                    long start=System.nanoTime();
+                    boolean result=h.switchToNewConfiguration("/Users/bela/tcp-new.xml");
+                    long time=System.nanoTime()-start;
+                    System.out.printf("== result of attempting to switch to %s: %b (%s)\n",
+                                      "tcp-new.xml", result, Util.printTime(time));
+                    h.listener(null);
+                    continue;
+                }
                 if(line.startsWith("/switch")) {
                     String new_config=line.substring("/switch".length()).trim();
                     SwitchAdminHandler h=channel.admin().get("switch");
