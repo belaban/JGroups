@@ -56,7 +56,7 @@ public class BLOCK extends Protocol {
 
     @Override
     public String toString() {
-        return String.format("blocking: %b blocked threads: %,d", latch.getCount() > 0, blocked.get());
+        return String.format("%s blocking: %b blocked threads: %,d", BLOCK.class.getSimpleName(), latch.getCount() > 0, blocked.get());
     }
 
     protected void blockOnLatch() {

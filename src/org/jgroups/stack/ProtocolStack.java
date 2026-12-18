@@ -565,15 +565,20 @@ public class ProtocolStack extends Protocol {
     }
 
     public void insertProtocolAtTop(Protocol prot) {
+        insertProtocolAtTop(prot, true);
+    }
+
+    public void insertProtocolAtTop(Protocol prot, boolean drop_if_already_present) {
         if(prot == null)
             throw new IllegalArgumentException("prot needs to be non-null");
 
         // check if prot already exists (we cannot have more than 1 protocol of a given class)
-        Class<? extends Protocol> clazz=prot.getClass();
-        Protocol existing_instance=findProtocol(clazz);
-        if(existing_instance != null)
-            return;
-
+        if(drop_if_already_present) {
+            Class<? extends Protocol> clazz=prot.getClass();
+            Protocol existing_instance=findProtocol(clazz);
+            if(existing_instance != null)
+                return;
+        }
         top_prot.up_prot=prot;
         prot.down_prot=top_prot;
         prot.up_prot=this;
@@ -608,7 +613,6 @@ public class ProtocolStack extends Protocol {
         return this;
     }
 
-
     @SafeVarargs
     public final <T extends Protocol> T removeProtocol(Class<? extends Protocol>... protocols) {
         for(Class<? extends Protocol> cl: protocols) {
@@ -618,7 +622,6 @@ public class ProtocolStack extends Protocol {
         }
         return null;
     }
-
 
     public <T extends Protocol> T removeProtocol(Class<? extends Protocol> prot) {
         if(prot == null)

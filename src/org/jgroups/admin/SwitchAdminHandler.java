@@ -32,16 +32,13 @@ public class SwitchAdminHandler extends AdminHandler {
     public static final String     ROLLBACK_INSERT_VERSION="rollback-insert-version";
     public static final String     INSERT_BLOCK="insert-block";
     public static final String     ROLLBACK_INSERT_BLOCK="rollback-insert-block";
-    // | version=<version> | cfg=<config (String)> |
-    public static final String     CREATE_NEW_STACK="create-new-stack";
+
+    public static final String     CREATE_NEW_STACK="create-new-stack"; // | <config (String)> |
     public static final String     ROLLBACK_NEW_STACK="rollback-new-stack";
 
     public static final String     PREPARE_CONNECT="prepare-connect"; // | expected cluster size |
     public static final String     ROLLBACK_CONNECT="rollback-connect";
     public static final String     SWITCH="switch-to-new-stack";
-
-    public static final String     VERSION="version=";
-    public static final String     CFG="cfg=";
     protected SwitchListener       listener;
     protected long                 timeout=10000; // ms
     protected List<Phase>          phases=new ArrayList<>(), completed_phases=new ArrayList<>();
@@ -173,7 +170,7 @@ public class SwitchAdminHandler extends AdminHandler {
                     sendResponse(KEY, new ObjectMessage(msg.src(), "OK: new channel already created"));
                     return;
                 }
-                handleCreateNewStack(s.substring(cmd.length()), msg.src());
+                handleCreateNewStack(s.substring(cmd.length()).trim(), msg.src());
                 break;
             case ROLLBACK_NEW_STACK:
                 if(tmp_channel != null) {
@@ -216,24 +213,10 @@ public class SwitchAdminHandler extends AdminHandler {
      * On a commit, the new protocol stack is set in the existing channel and up_handler and receiver are re-inserted.
      * The old stack is then destroyed.
      */
-    protected boolean handleCreateNewStack(String s, Address sender) {
-        String cfg=null;
-        int    version;
+    protected boolean handleCreateNewStack(String cfg, Address sender) {
         try {
-            // parse version=X
-            int len=VERSION.length();
-            int index=s.indexOf(VERSION)+len, end=s.indexOf(' ', len+1);
-            String str=s.substring(index, end);
-            version=Integer.parseInt(str.trim());
-            s=s.substring(end+1);
-
-            // now parse cfg=<.../>
-            len=CFG.length();
-            index=s.indexOf(CFG)+len;
-            cfg=s.substring(index);
-
             // Create the new stack
-            tmp_channel=createNewChannel(version, cfg, ch.name());
+            tmp_channel=createNewChannel(2, cfg, ch.name());
             log.debug("%s: new channel created successfully: %s", ch.address(), tmp_channel);
             String f=String.format("%s new channel created successfully: %s", OK, tmp_channel);
             sendResponse(KEY, new ObjectMessage(sender, f));
@@ -299,7 +282,10 @@ public class SwitchAdminHandler extends AdminHandler {
 
         // Move BLOCK (with all blocked sender threads) to the new stack, either under FORK (if present) or at the top
         final BLOCK block=old_stack.findProtocol(BLOCK.class); // guaranteed to be in old_stack
-        Protocol next_prot=block.getDownProtocol();
+        Protocol next_prot=block.getDownProtocol(); // this will be the new top_prot of old_stack
+
+        // in-flight messages will still be received by the old_stack and passed up to ch (bypassing BLOCK)
+        next_prot.setUpProtocol(old_stack);
 
         // Insert BLOCK (from the old) into the new stack. The old stack still points to it as top_prot
         insertBlock(block, new_stack);
@@ -310,24 +296,25 @@ public class SwitchAdminHandler extends AdminHandler {
 
         // The old stack needs to change top_prot from BLOCK -> BLOCK.down_prot
         old_stack.topProtocol(next_prot);
-        next_prot.setUpProtocol(old_stack);
 
         // Unblock the sender threads; they will send their messages via the new stack
         block.unblock();
         // Make sure all blocked threads have been unblocked and sent their messages
         Util.waitUntilTrue(2000, 50, () -> block.blocked() == 0);
-        ch.stack().removeProtocol(block);
-        ch.stack().removeProtocol(VERSION.class);
+        new_stack.removeProtocol(block);
 
-        // Move the old stack to tmp_channel and then close tmp_channel
-        tmp_channel.stack(old_stack);
-        Util.close(tmp_channel);
-        tmp_channel=null;
+        // todo: check why/if the following code is needed
         DiagnosticsHandler.ProbeHandler ph=new JChannelProbeHandler(ch);
         ch.probeHandler(ph);
         TP tp=ch.stack().getTransport();
         tp.unregisterProbeHandler(ph.getClass());
         tp.registerProbeHandler(ph);
+
+        // Move the old stack to tmp_channel and then close tmp_channel
+        tmp_channel.stack(old_stack);
+        Util.close(tmp_channel);
+        tmp_channel=null;
+        // new_stack.removeProtocol(VERSION.class);
     }
 
     protected static String print(ResponseCollector<String> r) {
@@ -338,7 +325,7 @@ public class SwitchAdminHandler extends AdminHandler {
     }
 
     protected static String createNewStack(String new_config, int version) {
-        return String.format("%s version=%d cfg=%s", CREATE_NEW_STACK, version, new_config);
+        return String.format("%s %s", CREATE_NEW_STACK, new_config);
     }
 
     protected static JChannel createNewChannel(int version, String config, String name) throws Exception {
@@ -367,14 +354,12 @@ public class SwitchAdminHandler extends AdminHandler {
     protected void insertVersion(int ver, Address sender) {
         try {
             ProtocolStack stack=ch.stack();
-            VERSION version=stack.findProtocol(VERSION.class);
-            if(version == null) {
-                version=new VERSION().version(ver);
-                stack.insertProtocol(version, ProtocolStack.Position.ABOVE, TP.class);
-                sendResponse(KEY, new ObjectMessage(sender, "OK: VERSION inserted successfully"));
-            }
-            else
-                sendResponse(KEY, new ObjectMessage(sender, "OK: VERSION already present"));
+            // remove all VERSION protocols
+            while(stack.removeProtocol(VERSION.class) != null)
+                ;
+            VERSION version=new VERSION().version(ver);
+            stack.insertProtocol(version, ProtocolStack.Position.ABOVE, TP.class);
+            sendResponse(KEY, new ObjectMessage(sender, String.format("%s VERSION inserted successfully", OK)));
         }
         catch(Exception e) {
             sendResponse(KEY, new ObjectMessage(sender, String.format("%s %s", FAIL, e.getMessage())));
@@ -396,7 +381,7 @@ public class SwitchAdminHandler extends AdminHandler {
         if(prot != null) // If FORK is present -> insert BLOCK just below FORK
             stack.insertProtocolInStack(block, prot, ProtocolStack.Position.BELOW);
         else
-            stack.insertProtocolAtTop(block);
+            stack.insertProtocolAtTop(block, false);
     }
 
     protected static void notifyListener(SwitchListener listener, Phase ph, boolean success, long time, double p) {
