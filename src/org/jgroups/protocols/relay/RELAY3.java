@@ -171,8 +171,13 @@ public class RELAY3 extends RELAY {
         if(log.isDebugEnabled())
             log.debug("%s: sending topo response to %s: %s", local_addr, dest, view);
         RelayHeader hdr=new RelayHeader(TOPO_RSP, dest, local_addr).addToSites(this.site);
+        // NO_FC/DONT_BLOCK: TOPO_RSP is sent synchronously from handleView() (i.e. on the GMS view
+        // installation thread); it must never block on bridge flow control (e.g. UFC credits) or a
+        // full bundler queue, or view installation stalls until the remote site master returns
+        // credits (https://github.com/belaban/JGroups/issues/1084)
         Message rsp=new ObjectMessage(dest, this.view).putHeader(this.id, hdr)
-          .setFlag(Message.TransientFlag.DONT_LOOPBACK);
+          .setFlag(Flag.NO_FC)
+          .setFlag(Message.TransientFlag.DONT_LOOPBACK, Message.TransientFlag.DONT_BLOCK);
         down(rsp);
     }
 
@@ -183,8 +188,10 @@ public class RELAY3 extends RELAY {
             if(log.isDebugEnabled())
                 log.debug("%s: sending topo response to %s: %s", local_addr, dest, view);
             RelayHeader hdr=new RelayHeader(TOPO_RSP, dest, local_addr).addToSites(site_name);
+            // see sendResponseTo(): never block on bridge flow control / bundler queue (#1084)
             Message rsp=new ObjectMessage(dest, v).putHeader(this.id, hdr)
-              .setFlag(Message.TransientFlag.DONT_LOOPBACK);
+              .setFlag(Flag.NO_FC)
+              .setFlag(Message.TransientFlag.DONT_LOOPBACK, Message.TransientFlag.DONT_BLOCK);
             down(rsp);
         }
     }
