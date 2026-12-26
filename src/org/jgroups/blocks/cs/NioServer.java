@@ -96,8 +96,12 @@ public class NioServer extends NioBaseServer {
             handleIncomingConnection(peer_addr, conn);
         }
         catch(Throwable ex) {
-            Util.close(conn);
-            removeConnectionIfPresent(conn.peerAddress(), conn);
+            if(conn != null) {
+                Util.close(conn);
+                removeConnectionIfPresent(conn.peerAddress(), conn);
+            }
+            else
+                Util.close(client_channel);
             throw ex;
         }
     }
@@ -121,6 +125,8 @@ public class NioServer extends NioBaseServer {
             // Wait for server channel to close (via acceptorDone())
             Util.interruptAndWaitToDie(acceptor);
         }
+        else if(acceptor.getState() == Thread.State.NEW)
+            acceptorDone();
     }
 
     protected void acceptorDone() {

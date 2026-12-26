@@ -158,7 +158,8 @@ public abstract class NioBaseServer extends BaseServer {
                         }
                     }
                     catch(Throwable ex) {
-                        closeConnection(conn);
+                        if(conn != null)
+                            closeConnection(conn);
                     }
                     finally {
                         if(key.isValid())
