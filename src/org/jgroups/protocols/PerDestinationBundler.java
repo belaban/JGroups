@@ -133,25 +133,29 @@ public class PerDestinationBundler extends BaseBundler implements Runnable {
     }
 
     /**
-     * Blocks on the semaphore until messages are available, then iterates through the send buffers and sends all
-     * messages.
-     * When an iteration found no messages to send, the runner calls run() again, blocking on the semaphore until new
-     * messages are available in any of the buffers.
+     * Blocks on the semaphore until messages are available, then sends one batch from each send buffer.
+     * If messages remain queued, signals the runner to make another pass without waiting for new messages.
      * This is the single_sender_thread (use_single_sender_thread=true)
      */
     public void run() {
         try {
             msgs_available.acquire();
             msgs_available.drainPermits();
-            for(SendBuffer buf: dests.values())
+            boolean pending=false;
+            for(SendBuffer buf: dests.values()) {
                 buf.removeAndSend(true);
+                if(!buf.queue.isEmpty())
+                    pending=true;
+            }
+            if(pending)
+                msgs_available.release();
         }
         catch(InterruptedException e) {
             throw new RuntimeException(e); // caught and swallowed by the runner
         }
     }
 
-    public void viewChange(View view) {
+    public synchronized void viewChange(View view) {
         // code removed (https://issues.redhat.com/browse/JGRP-2324, https://issues.redhat.com/browse/JGRP-2960)
         // remove left members after remove_delay ms
         TimeScheduler timer=transport.getTimer();
@@ -165,7 +169,12 @@ public class PerDestinationBundler extends BaseBundler implements Runnable {
 
     protected void removeLeftMembers(final List<Address> left_mbrs) {
         for(Address left: left_mbrs) {
-            SendBuffer send_buf=dests.remove(left);
+            SendBuffer send_buf;
+            synchronized(this) {
+                if(members != null && members.contains(left))
+                    continue;
+                send_buf=dests.remove(left);
+            }
             if(send_buf != null)
                 send_buf.stop();
         }
