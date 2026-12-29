@@ -147,7 +147,7 @@ public class MaxOneThreadPerSender extends SubmitToThreadPool {
         }
 
 
-        /** Resets adders to 0 (if > 0) */
+        /** Resets adders to 0 (if greater than 0) */
         public void drain() {
             if(running)
                 running=false;
