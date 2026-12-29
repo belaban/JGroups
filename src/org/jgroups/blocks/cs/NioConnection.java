@@ -102,8 +102,11 @@ public class NioConnection extends Connection {
     public NioConnection reset()                       {num_drops=partial_writes=0; return this;}
 
     public synchronized void registerSelectionKey(int interest_ops) {
-        if(key != null && key.isValid())
-            key.interestOpsOr(interest_ops);
+        if(key != null && key.isValid()) {
+            int old_ops=key.interestOpsOr(interest_ops);
+            if((old_ops & interest_ops) != interest_ops)
+                key.selector().wakeup(); // apply newly enabled interests even if select() is already blocked
+        }
     }
 
     public synchronized void clearSelectionKey(int interest_ops) {
