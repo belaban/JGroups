@@ -376,7 +376,7 @@ public abstract class BaseServer implements Closeable, ConnectionListener {
         Lock lock=getLock(peer_addr);
         lock.lock();
         try {
-            boolean conn_exists=hasConnection(peer_addr),
+            boolean conn_exists=connected(conns.get(peer_addr)),
               replace=conn_exists && local_addr.compareTo(peer_addr) < 0; // bigger conn wins
 
             if(!conn_exists || replace) {
