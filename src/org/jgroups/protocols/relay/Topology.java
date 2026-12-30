@@ -66,7 +66,9 @@ public class Topology {
         RelayHeader hdr=new RelayHeader(RelayHeader.TOPO_REQ)
           .setFinalDestination(dest).setOriginalSender(relay.getAddress())
           .returnEntireCache(return_entire_cache);
-        Message topo_req=new EmptyMessage(dest).putHeader(relay.getId(), hdr);
+        Message topo_req=new EmptyMessage(dest).putHeader(relay.getId(), hdr)
+          .setFlag(Message.Flag.NO_FC)
+          .setFlag(Message.TransientFlag.DONT_LOOPBACK, Message.TransientFlag.DONT_BLOCK);
         relay.down(topo_req);
         return this;
     }
