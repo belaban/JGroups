@@ -256,7 +256,12 @@ public class Util {
     }
 
     public static String getMessage(String key) {
-        return key != null? resource_bundle.getString(key) : null;
+        try {
+            return key != null? resource_bundle.getString(key) : key;
+        }
+        catch(MissingResourceException ex) {
+            return String.format("key '%s' not found in jg-messages", key);
+        }
     }
 
 
