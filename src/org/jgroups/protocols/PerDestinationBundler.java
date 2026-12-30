@@ -43,6 +43,9 @@ public class PerDestinationBundler extends BaseBundler implements Runnable {
     @ManagedAttribute(description="Total number of messages in all queues")
     public int messagesAvailable() {return msgs_available.availablePermits();}
 
+    @ManagedAttribute(description="Total number of messages in all queues")
+    public int msgsAvailable() {return messagesAvailable();}
+
     @ManagedAttribute(description="Size of the queue (if available")
     public int getQueueSize() {return -1;}
 
