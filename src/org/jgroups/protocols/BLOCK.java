@@ -36,8 +36,11 @@ public class BLOCK extends Protocol {
 
     @Override
     public Object down(Message msg) {
-        // admin messages are allowed to pass
-        if(msg.getHeader(Admin.ID) != null)
+        // the following messages are allowed to pass:
+        // 1. admin messages
+        // 2. OOB messages (we only drain regular messages
+        // 3. messages with flag DONT_BLOCK set
+        if(msg.isFlagSet(Message.Flag.OOB) || msg.isFlagSet(Message.TransientFlag.DONT_BLOCK) || msg.getHeader(Admin.ID) != null)
             return down_prot.down(msg);
         try {
             blockOnLatch();
