@@ -76,7 +76,10 @@ public class DrainHandler extends AdminHandler {
 
     public String results() {
         return start_drain_rsps.getResults().entrySet().stream()
-          .map(e -> String.format("%s: %s", e.getKey(), e.getValue()))
+          .map(e -> {
+              String val=e.getValue();
+              return String.format("%s: %s", e.getKey(), val != null? val : "<timeout>");
+          })
           .collect(Collectors.joining("\n"));
     }
 
