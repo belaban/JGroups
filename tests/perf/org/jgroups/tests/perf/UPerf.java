@@ -59,7 +59,7 @@ public class UPerf implements Receiver {
     @Property protected double  read_percentage=0.8; // 80% reads, 20% writes
     @Property protected boolean print_invokers;
     @Property protected boolean print_details;
-    @Property protected long    rpc_timeout=15_000;
+    @Property protected long    rpc_timeout=0;
     // ... add your own here, just don't forget to annotate them with @Property
     // =======================================================
 
